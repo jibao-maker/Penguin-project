@@ -27,15 +27,16 @@ function translationMatrix(tx, ty, tz) {
 
 
 //scene environment
-scene.add(new THREE.AmbientLight(0xffffff, 1.2));
+scene.add(new THREE.AmbientLight(0xffffff, 1));
 
-const sunlight = new THREE.DirectionalLight(0xffffff, 2);
+const sunlight = new THREE.DirectionalLight(0xffffff, 1);
 sunlight.position.set(-8, 20, 10);
 scene.add(sunlight);
 const snowMaterial = new THREE.MeshPhongMaterial({ color: 0xf7fbff });
 const iceMaterial = new THREE.MeshPhongMaterial({
     color: 0x2a9fd6,
-    shininess: 100
+    shininess: 50,
+    specular: 0xffffff
 });
 
 const snow = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 100, 100), snowMaterial);
@@ -285,7 +286,7 @@ for (let k = 0; k < 14; k++) {
 
 //sea: a mirror with a dark blue, glossy layer over it
 const sea = new Reflector(new THREE.PlaneGeometry(4000, 4000), {
-    textureWidth: 1024, textureHeight: 1024, color: 0xaac4d8
+    textureWidth: 512, textureHeight: 512, color: 0xaac4d8
 });
 sea.rotation.x = -Math.PI / 2;
 sea.position.y = waterY;
@@ -521,6 +522,142 @@ finish.position.set(finishFrame.x, finishFrame.y - 0.07, finishFrame.z);
 scene.add(finish);
 
 
+ // Christmas trees
+const treeGreen = new THREE.MeshPhongMaterial({ color: 0x146b34 });
+const trunkBrown = new THREE.MeshPhongMaterial({ color: 0x754321 });
+const bulbColors = [0xff3333, 0xffff44, 0x44aaff];
+const bulbGeometry = new THREE.SphereGeometry(0.18, 8, 8);
+function createTree(withLight = false, lightIndex = 0) {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.3, 2.0, 8),
+        trunkBrown
+    );
+    trunk.position.y = 0.6;
+    tree.add(trunk);
+    for (let i = 0; i < 3; i++) {
+        const leaves = new THREE.Mesh(
+            new THREE.ConeGeometry(1.4-i*0.3, 2, 8),
+            treeGreen
+        );
+        leaves.position.y = 1.8 + i*0.85;
+        tree.add(leaves);
+    }
+
+
+   // Colored Christmas bulbs
+    const bulbColors = [0xff3333, 0xffff44, 0x44aaff];
+    const heights = [1.15, 2.0, 2.9];
+    const radii = [1.16, 0.93, 0.68];
+    const angles = [0, 0.9, -0.8];
+    const bulbs = [];
+    for (let i = 0; i < 3; i++) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: bulbColors[i] }));
+        bulb.position.set(Math.sin(angles[i]) * radii[i], heights[i], Math.cos(angles[i]) * radii[i]);
+        const glow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.4, 8, 8),
+            new THREE.MeshBasicMaterial({
+                color: bulbColors[i],
+                transparent: true,
+                opacity: 0.2,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            })
+        );
+        bulb.add(glow);
+        tree.add(bulb);
+        bulbs.push(bulb);
+    }
+    if (withLight) {
+    const light = new THREE.PointLight(bulbColors[lightIndex],110,35);
+    light.position.copy(bulbs[lightIndex].position);
+    tree.add(light);
+}
+    tree.scale.set(2, 2, 2);
+    scene.add(tree);
+    return tree;
+}
+
+// Place trees on the snow
+const treeRaycaster = new THREE.Raycaster();
+const down = new THREE.Vector3(0, -1, 0);
+
+snow.updateMatrixWorld(true);
+
+for (let i = 0; i < 15; i++) {
+    const dist = (i / 15) * track_length;
+
+    for (const side of [-1, 1]) {
+        const f = trackFrame(dist, side * (track_width / 2 + 9));
+
+        treeRaycaster.set(
+            new THREE.Vector3(f.x, 500, f.z),
+            down
+        );
+
+        const hits = treeRaycaster.intersectObject(snow);
+
+        if (hits.length > 0 && hits[0].point.y > waterY) {
+            // Only 2 trees have actual point lights
+            const withLight = (i === 0 && side === -1) ||
+                              (i === 8 && side === 1);
+
+            const tree = createTree(withLight, side === -1? 0 : 2);
+            tree.position.copy(hits[0].point);
+        }
+    }
+}
+
+//presents
+const giftPile = new THREE.Group();
+function createGift(x, y, z, size, color) {
+    const gift = new THREE.Group();
+    const box = new THREE.Mesh(
+        new THREE.BoxGeometry(size, size, size),
+        new THREE.MeshPhongMaterial({ color: color })
+    );
+    gift.add(box);
+    const ribbon = new THREE.MeshPhongMaterial({ color: 0xffd700 });
+    const ribbon1 = new THREE.Mesh(
+        new THREE.BoxGeometry(size*0.15, size*1.02, size*1.02),
+        ribbon
+    );
+    const ribbon2 = new THREE.Mesh(
+        new THREE.BoxGeometry(size*1.02, size*1.02, size*0.15),
+        ribbon
+    );
+    gift.add(ribbon1);
+    gift.add(ribbon2);
+    gift.position.set(x, y+size / 2, z);
+    giftPile.add(gift);
+}
+
+
+createGift(-3.6, 0, 0, 2.4, 0xff0000);
+createGift(-1.2, 0, 0, 2.4, 0x00aa00);
+createGift(1.2, 0, 0, 2.4, 0x3366ff);
+createGift(3.6, 0, 0, 2.4, 0xff8800);
+createGift(-2.4, 2.4, 0, 2.2, 0xff66aa);
+createGift(0, 2.4, 0, 2.2, 0x00ccaa);
+createGift(2.4, 2.4, 0, 2.2, 0xaa44ff);
+createGift(-1.1, 4.6, 0, 2.0, 0xffdd00);
+createGift(1.1, 4.6, 0, 2.0, 0xff4444);
+
+createGift(0, 6.6, 0, 1.8, 0x33aa44);
+const giftSpot = trackFrame(track_length, 0);
+giftPile.position.set(giftSpot.x, giftSpot.y, giftSpot.z);
+giftPile.rotation.y = Math.atan2(-giftSpot.dir.x,-giftSpot.dir.z);
+scene.add(giftPile);
+giftPile.visible = false;
+
+
+const christmasLight = new THREE.PointLight(0xffdd88, 50, 30);
+
+christmasLight.position.set(giftSpot.x, giftSpot.y + 7, giftSpot.z);
+
+scene.add(christmasLight);
+christmasLight.visible = false;
+
 //penguins
 function createPenguin(color) {
     const penguin = new THREE.Group();
@@ -739,6 +876,7 @@ function aiDrive(p, dt) {
 }
 
 const TOTAL_LAPS = 2;
+let giftDelay = 5;
 
 function animate() {
     requestAnimationFrame(animate);
@@ -833,6 +971,14 @@ function animate() {
     if (player.laps !== lapsShown) {
         lapsShown = player.laps;
         laps.textContent = '⭐ ' + player.laps + ' / ' + TOTAL_LAPS + ' Laps';
+    }
+    if (player.laps === TOTAL_LAPS) {
+        giftDelay = Math.max(0, giftDelay - dt);
+        giftPile.visible = player.laps === TOTAL_LAPS && giftDelay <= 0;
+        christmasLight.visible = giftPile.visible;
+    } else {
+        giftPile.visible = false;
+        christmasLight.visible = false;
     }
 
     const chasePos = new THREE.Vector3(player.x - player.dir.x * 15, player.y + 8, player.z - player.dir.z * 15);
