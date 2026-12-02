@@ -29,7 +29,7 @@ function translationMatrix(tx, ty, tz) {
 //scene environment
 scene.add(new THREE.AmbientLight(0xffffff, 1));
 
-const sunlight = new THREE.DirectionalLight(0xffffff, 1);
+const sunlight = new THREE.DirectionalLight(0xffeed5, 0.8);
 sunlight.position.set(-8, 20, 10);
 scene.add(sunlight);
 const snowMaterial = new THREE.MeshPhongMaterial({ color: 0xf7fbff });
@@ -233,7 +233,7 @@ const valley = shapeSnow();
 //Background: sky, sea with reflections, glacier walls, icebergs, ice floes and clouds.
 //The valley floor is flooded a little, so the track sits on an icy ridge sticking out of the sea.
 const waterY = valley + 6;
-scene.fog = new THREE.Fog(0xcfe6f5, 350, 950);
+scene.fog = new THREE.Fog(0xb5d6ef, 350, 950);
 
 //deterministic pseudo-random value from a position, so vertices that share a spot move together
 function iceNoise(x, y, z) {
@@ -243,8 +243,8 @@ function iceNoise(x, y, z) {
 
 //sky: a big dome that follows the camera, pale at the horizon and deeper blue overhead
 const skyGeo = new THREE.SphereGeometry(900, 32, 16);
-const horizonColor = new THREE.Color(0xcfe6f5);
-const zenithColor = new THREE.Color(0x2b6fd0);
+const horizonColor = new THREE.Color(0xb5d6ef);
+const zenithColor = new THREE.Color(0x244b83);
 const skyColors = [];
 const skyPos = skyGeo.attributes.position;
 for (let v = 0; v < skyPos.count; v++) {
@@ -573,7 +573,8 @@ function createTree(withLight = false, lightIndex = 0) {
     light.position.copy(bulbs[lightIndex].position);
     tree.add(light);
 }
-    tree.scale.set(2, 2, 2);
+    tree.scale.setScalar(rng(1.6, 2.2));
+    tree.rotation.y = rng(0, Math.PI * 2);
     scene.add(tree);
     return tree;
 }
