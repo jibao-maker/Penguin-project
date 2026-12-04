@@ -715,7 +715,8 @@ function createGift(x, y, z, size, color) {
     );
     gift.add(ribbon1);
     gift.add(ribbon2);
-    gift.position.set(x, y+size / 2, z);
+    gift.position.set(x, y + size/2, z);
+    gift.userData.groundY = size/2;
     giftPile.add(gift);
 }
 
@@ -735,6 +736,8 @@ giftPile.position.set(finishFrame.x, finishFrame.y, finishFrame.z);   // the gif
 giftPile.rotation.y = headingOf(finishFrame.dir);
 scene.add(giftPile);
 giftPile.visible = false;
+giftPile.userData = {dist: track_length, lane: 0,size: 9};
+let giftPileHit = false;
 
 
 const christmasLight = new THREE.PointLight(0xffdd88, 50, 30);
@@ -845,6 +848,28 @@ for (const p of penguins) {
 }
 
 const player = penguins[0];
+//victory
+const victoryCanvas = document.createElement('canvas');
+victoryCanvas.width = 1024;
+victoryCanvas.height = 256;
+const victoryCtx = victoryCanvas.getContext('2d');
+const victoryTexture = new THREE.CanvasTexture(victoryCanvas);
+const victoryScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(5, 1.25),
+    new THREE.MeshBasicMaterial({map: victoryTexture,transparent: true,depthTest: false}));
+victoryScreen.position.set(0, 0, -6);
+victoryScreen.renderOrder = 999;
+victoryScreen.visible = false;
+camera.add(victoryScreen);
+scene.add(camera);
+const penguinNames = ['Black', 'Blue', 'Purple', 'Red/Orange', 'Green'];
+const restartButton = document.createElement('button');
+restartButton.textContent = 'Play Again';
+restartButton.hidden = true;
+restartButton.onclick = function() {
+    location.reload();
+};
+document.body.prepend(restartButton);
 
 //place readout (bottom left) and minimap (bottom right)
 const placeBox = document.createElement('div');
@@ -1558,7 +1583,7 @@ function updatePenguinEffects(p) {
     if (p.iceMesh.visible) placeAround(p.iceMesh, p);
 }
 
-const TOTAL_LAPS = 10;
+const TOTAL_LAPS = 2;
 let giftDelay = 5;
 const chasePos = new THREE.Vector3();    // camera targets, refilled every frame instead of re-allocated
 const chaseLook = new THREE.Vector3();
@@ -1702,6 +1727,20 @@ function animate() {
 
 
     const place = currentPlace();
+    const winnerIndex = penguins.findIndex(p => p.finishOrder === 0);
+    if (winnerIndex !== -1 && !victoryScreen.visible) {
+        victoryCtx.fillStyle = 'rgba(0, 30, 70, 0.9)';
+        victoryCtx.fillRect(0, 0, 1024, 256);
+        victoryCtx.fillStyle = 'white';
+        victoryCtx.font = 'bold 65px Arial';
+        victoryCtx.textAlign = 'center';
+        victoryCtx.textBaseline = 'middle';
+        victoryCtx.fillText(penguinNames[winnerIndex] + ' Penguin Won!', 512, 128);
+        victoryTexture.needsUpdate = true;
+        victoryScreen.visible = true;
+        restartButton.hidden = false;
+    }
+
     const placeText = place + ['th', 'st', 'nd', 'rd'][place % 10 < 4 && (place < 11 || place > 13) ? place % 10 : 0];
     if (placeText !== placeShown) {
         placeShown = placeText;
@@ -1716,6 +1755,42 @@ function animate() {
     if (player.laps === TOTAL_LAPS) giftDelay = Math.max(0, giftDelay - dt);
     giftPile.visible = player.laps === TOTAL_LAPS && giftDelay <= 0;
     christmasLight.visible = giftPile.visible;
+
+ //when penguin hits presents
+    if (giftPile.visible && !giftPileHit) {
+        for (const p of penguins) {
+            if (p.laps === TOTAL_LAPS &&
+                p.dist > track_length - 7 &&
+                findCollision(p, [giftPile])) {
+                giftPileHit = true;
+                for (const gift of giftPile.children) {
+                    gift.userData.vx = (Math.random() - 0.5) * 12;
+                    gift.userData.vy = 3 + Math.random() * 5;
+                    gift.userData.vz = (Math.random() - 0.5) * 12;
+                    gift.userData.spin = (Math.random() - 0.5) * 6;
+                }
+                break;
+            }
+        }
+    }
+
+    if (giftPileHit) {
+        for (const gift of giftPile.children) {
+            const data = gift.userData;
+            gift.position.x += data.vx*dt;
+            gift.position.y += data.vy*dt;
+            gift.position.z += data.vz*dt;
+            gift.rotation.z += data.spin*dt;
+            data.vy -= 18*dt;
+            if (gift.position.y <= data.groundY) {
+            gift.position.y = data.groundY; data.vy =0;
+            data.vx = 0; data.vz = 0;data.spin = 0;
+            }
+        }
+    }
+
+
+  
 
     chasePos.set(player.x - player.dir.x * 15, player.y + 8, player.z - player.dir.z * 15);
     chaseLook.set(player.x + player.dir.x * 9, player.y + 1 + player.slope * 9, player.z + player.dir.z * 9);
