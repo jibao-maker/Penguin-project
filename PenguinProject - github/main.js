@@ -869,7 +869,12 @@ restartButton.hidden = true;
 restartButton.onclick = function() {
     location.reload();
 };
-document.body.prepend(restartButton);
+restartButton.style.position = 'fixed';
+restartButton.style.top = '60%';
+restartButton.style.left = '50%';
+restartButton.style.transform = 'translateX(-50%)';
+restartButton.style.zIndex = '1000';
+document.body.appendChild(restartButton);
 
 //place readout (bottom left) and minimap (bottom right)
 const placeBox = document.createElement('div');
