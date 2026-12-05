@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
-// ---- Scene, camera and renderer ----
+//Scene, camera and renderer
 const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(
@@ -13,8 +13,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-// ---- Music ----
-// Playback is only started by pressing Enter (see onKeyDown).
+//MUSIC Playback is only started by pressing Enter
 
 const listener = new THREE.AudioListener();
 camera.add(listener);
@@ -23,54 +22,40 @@ const music = new THREE.Audio(listener);
 
 
 const audioLoader = new THREE.AudioLoader();
-audioLoader.load('music/Snow-Cakes-with-friends.mp3', function( buffer ) {
-    music.setBuffer(buffer);
-    music.setLoop(true);
-    music.setVolume(0.5);
-})
-
-// Y rotation that makes a model (built facing -z) face along `dir`.
+audioLoader.load('music/Snow-Cakes-with-friends.mp3', function( buffer ) {music.setBuffer(buffer);music.setLoop(true);music.setVolume(0.5);})
 function headingOf(dir) {
     return Math.atan2(-dir.x, -dir.z);
 }
 
-// ---- Lights, shared materials and the ground ----
+//ground and lights and stuff
 scene.add(new THREE.AmbientLight(0xffffff, 1));
 
 const sunlight = new THREE.DirectionalLight(0xffeed5, 0.8);
 sunlight.position.set(-8, 20, 10);
 scene.add(sunlight);
 const snowMaterial = new THREE.MeshPhongMaterial({ color: 0xf7fbff });
-const iceMaterial = new THREE.MeshPhongMaterial({
-    color: 0x2a9fd6,
-    shininess: 50,
-    specular: 0xffffff
-});
-
+const iceMaterial = new THREE.MeshPhongMaterial({color: 0x2a9fd6, shininess: 50, specular: 0xffffff});
 const snow = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 100, 100), snowMaterial);  // subdivided so shapeSnow can move its vertices
 snow.rotation.x = -Math.PI / 2;
 snow.position.set(0, -0.13, -30);
 scene.add(snow);
 
-// ---- Track layout: a random closed loop on the x/z plane ----
+
+//TRACK
 const track_width = 16;
 
-// Quality test for a candidate loop. Rejects it if it
-//   - turns tighter than radius 11,
-//   - changes turning direction fewer than 4 times, or
-//   - passes too close to a distant part of itself.
+//Quality test
 function trackIsGood(curve) {
     const n = 200;
     const gap = curve.getLength() / n;
     const pts = curve.getSpacedPoints(n);  // first and last points coincide on a closed curve
     pts.pop();
-
     let side = 0, turned = 0, switches = 0;
     for (let i = 0; i < n; i++) {
         const a = pts[(i + 1) % n].clone().sub(pts[i]);
         const b = pts[(i + 2) % n].clone().sub(pts[(i + 1) % n]);
-        const angle = Math.atan2(a.x * b.z - a.z * b.x, a.dot(b));  // signed angle between neighbouring segments
-        if (Math.abs(angle) * 11 > gap) return false;  // angle / gap = curvature
+        const angle = Math.atan2(a.x * b.z - a.z * b.x, a.dot(b));  //signed angle between segments
+        if (Math.abs(angle) * 11 > gap) return false;  // angle/gap = curvature? test
         turned += angle;
         if (Math.abs(turned) > 0.35) {
             if (side && Math.sign(turned) !== side) switches++;
@@ -79,7 +64,6 @@ function trackIsGood(curve) {
         }
     }
     if (switches < 4) return false;
-
     for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
             const apart = Math.min(j - i, n - (j - i)) * gap;
@@ -89,7 +73,7 @@ function trackIsGood(curve) {
     return true;
 }
 
-// Convex hull of points on the x/z plane (monotone chain algorithm).
+//Convex hull of points on the x/z plane
 function convexHull(pts) {
     const p = [...pts].sort((a, b) => a.x - b.x || a.z - b.z);
     const cross = (o, a, b) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
@@ -106,16 +90,11 @@ function convexHull(pts) {
     return lower.concat(upper);
 }
 
-// Builds random loops until one passes trackIsGood:
-//   1. take the convex hull of random points,
-//   2. offset each edge midpoint in or out to create bends,
-//   3. push apart points closer than 24 units,
-//   4. smooth with a closed Catmull-Rom spline.
+// Builds random loops until one passes trackIsGood validation
 function makeTrackCurve() {
     while (true) {
         const scatter = [];
         for (let i = 0; i < 16; i++) scatter.push(new THREE.Vector3(rng(-85, 85), 0, rng(-85, 85)));
-
         const hull = convexHull(scatter);
         const points = [];
         for (let i = 0; i < hull.length; i++) {
@@ -125,7 +104,6 @@ function makeTrackCurve() {
             const mid = a.clone().add(b).multiplyScalar(0.5).addScaledVector(normal, rng(-0.5, 0.5) * edge.length());
             points.push(a, mid);
         }
-
         for (let k = 0; k < 4; k++) {
             for (let i = 0; i < points.length; i++) {
                 for (let j = i + 1; j < points.length; j++) {
@@ -147,8 +125,7 @@ function makeTrackCurve() {
 const track_curve = makeTrackCurve();
 const track_length = track_curve.getLength();
 
-// ---- Elevation ----
-// Height is a sum of random cosine waves. Each completes a whole number of cycles per lap,
+// ELEVATION: Height is a sum of random cosine waves. Each completes a whole number of cycles per lap,
 // so the loop joins up, and each (cos - 1) term makes the start line height 0.
 const waves = [];
 for (let k = 0; k < 4; k++) {
@@ -156,14 +133,14 @@ for (let k = 0; k < 4; k++) {
     waves.push({ freq, amp: rng(10, 20) / freq * (Math.random() < 0.5 ? -1 : 1) });  // faster waves are smaller
 }
 let heightScale = 1;  // set below to limit steepness
-// u is the fraction of a lap, 0 to 1.
+// u is the fraction of a lap 0 to 1
 function trackHeight(u) {
     let h = 0;
     for (const w of waves) h += w.amp * (Math.cos(2 * Math.PI * w.freq * u) - 1);
     return h * heightScale;
 }
 
-// Scale all heights down if the steepest slope exceeds 0.35 (rise over run).
+// Scale all heights down if the steepest slope exceeds 0.35
 let steepest = 0;
 for (let i = 0; i < 400; i++) {
     steepest = Math.max(steepest, Math.abs(trackHeight((i + 1) / 400) - trackHeight(i / 400)) / (track_length / 400));
@@ -171,9 +148,9 @@ for (let i = 0; i < 400; i++) {
 heightScale = Math.min(1, 0.35 / steepest);
 
 // Converts track coordinates to world space. Used by nearly everything on the track.
-//   dist: distance along the lap from the start line
-//   lane: sideways offset from the centre line, positive = right
-// Returns position, forward direction and slope (positive = uphill).
+//   dist=distance along the lap from the start line
+//   lane=sideways offset from the centre line, positive = right
+//Returns position, forward direction and slope (positive means uphill)
 function trackFrame(dist, lane) {
     const u = THREE.MathUtils.clamp(dist / track_length, 0, 1);
     const center = track_curve.getPointAt(u);
@@ -182,20 +159,21 @@ function trackFrame(dist, lane) {
     return { x: center.x - dir.z * lane, y: trackHeight(u), z: center.z + dir.x * lane, dir, slope };
 }
 
-// Ribbon mesh of the ice surface: two vertices per slice, joined by triangles.
+//Ribbon mesh of the ice surface
 function createTrack() {
     const segments = 400;
     const vertices = [];
     const indices = [];
-
     for (let i = 0; i < segments; i++) {
         const center = track_curve.getPointAt(i / segments);
         const dir = track_curve.getTangentAt(i / segments);
-
         const sx = -dir.z * track_width / 2;
         const sz = dir.x * track_width / 2;
 
-        const y = trackHeight(i / segments) - 0.10;  // slightly below the objects on it
+
+
+
+        const y = trackHeight(i / segments) - 0.10;  //slightly below the objects on it
         vertices.push(center.x - sx, y, center.z - sz);
         vertices.push(center.x + sx, y, center.z + sz);
 
@@ -214,8 +192,8 @@ function createTrack() {
 
 createTrack();
 
-// Moves the ground vertices so they sit just under the track nearby and drop to a valley further out.
-// Returns the valley height.
+//Moves the ground vertices so they sit just under the track nearby and drop to a valley further out
+//Return valley height
 function shapeSnow() {
     const n = 800;
     const spots = track_curve.getSpacedPoints(n);
@@ -223,8 +201,8 @@ function shapeSnow() {
     for (let i = 0; i < n; i++) heights.push(trackHeight(i / n));
     const valley = Math.min(...heights) - 12;
 
-    // Spatial grid of track samples, so each vertex searches only its 3x3 neighbouring cells.
-    // CELL must stay at least as large as the blend distance below (track_width / 2 + 50 = 58).
+    //Spatial grid of track samples, so each vertex searches only its 3x3 neighbouring cells
+    //CELL must stay at least as large as the blend distance below (track_width / 2 + 50 = 58)
     const CELL = 60;
     const grid = new Map();
     const cellKey = (cx, cz) => cx * 100003 + cz;
@@ -237,9 +215,9 @@ function shapeSnow() {
     const pos = snow.geometry.attributes.position;
     for (let v = 0; v < pos.count; v++) {
         const wx = pos.getX(v) + snow.position.x;
-        const wz = -pos.getY(v) + snow.position.z;  // the plane is rotated, so local y is world -z
+        const wz = -pos.getY(v) + snow.position.z;  //plane is rotated, so local y is world -z
 
-        // Nearest track sample (squared distance). Stays Infinity if none is in range.
+        //nearest track sample, stay inf if none is in range
         let best = Infinity, h = 0;
         const cx = Math.floor(wx / CELL), cz = Math.floor(wz / CELL);
         for (let dx = -1; dx <= 1; dx++) {
@@ -262,18 +240,16 @@ function shapeSnow() {
 }
 const valley = shapeSnow();
 
-// ---- Background: fog, sky, clouds, sea, glaciers and icebergs ----
-const waterY = valley + 6;  // sea level, partly flooding the valley
+//background is fog, sky, clouds, sea, glaciers and icebergs
+const waterY = valley + 6;
 scene.fog = new THREE.Fog(0xb5d6ef, 350, 950);
-
-// Repeatable noise in [-1, 1]: the same input gives the same output, so vertices sharing a position
-// move together and the mesh doesn't split open.
+//noise fix
 function iceNoise(x, y, z) {
     const n = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
     return (n - Math.floor(n)) * 2 - 1;
 }
 
-// Sky dome with a horizon-to-zenith vertex colour gradient. It follows the camera (see animate).
+//sky dome
 const skyGeo = new THREE.SphereGeometry(900, 32, 16);
 const horizonColor = new THREE.Color(0xb5d6ef);
 const zenithColor = new THREE.Color(0x244b83);
@@ -288,10 +264,10 @@ skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(skyColors, 3));
 const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({
     vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false
 }));
-sky.renderOrder = -1;  // draw before everything else
+sky.renderOrder = -1;  //draw before everything else
 scene.add(sky);
 
-// Clouds: groups of sprites sharing one soft radial-gradient texture.
+//Clouds built using groups of sprites sharing one soft texture
 const cloudCanvas = document.createElement('canvas');
 cloudCanvas.width = cloudCanvas.height = 128;
 const cloudCtx = cloudCanvas.getContext('2d');
@@ -300,23 +276,21 @@ cloudGradient.addColorStop(0, 'rgba(255,255,255,0.95)');
 cloudGradient.addColorStop(0.5, 'rgba(255,255,255,0.55)');
 cloudGradient.addColorStop(1, 'rgba(255,255,255,0)');
 cloudCtx.fillStyle = cloudGradient;
-cloudCtx.fillRect(0, 0, 128, 128);
+cloudCtx.fillRect(0, 0, 128,128);
 const cloudTexture = new THREE.CanvasTexture(cloudCanvas);
 cloudTexture.colorSpace = THREE.SRGBColorSpace;
 for (let k = 0; k < 14; k++) {
     const a = rng(0, Math.PI * 2), r = rng(380, 700), y = rng(110, 320);
     for (let j = 0; j < 5; j++) {
-        const puff = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: cloudTexture, transparent: true, opacity: rng(0.55, 0.95), depthWrite: false, fog: false
-        }));
+        const puff = new THREE.Sprite(new THREE.SpriteMaterial({map: cloudTexture, transparent: true, opacity: rng(0.55, 0.95), depthWrite: false, fog: false}));
         const w = rng(110, 220);
-        puff.scale.set(w, w * 0.5, 1);
+        puff.scale.set(w, w*0.5, 1);
         puff.position.set(Math.cos(a) * r + rng(-120, 120), y + rng(-15, 15), Math.sin(a) * r + rng(-120, 120));
         scene.add(puff);
     }
 }
 
-// Sea: a mirror (Reflector) with a translucent blue plane just above it.
+// Sea = a mirror with a translucent blue plane just above it, heavy computation, adjust for perfromance
 const sea = new Reflector(new THREE.PlaneGeometry(4000, 4000), {
     textureWidth: 512, textureHeight: 512, color: 0xaac4d8
 });
@@ -334,7 +308,13 @@ seaTint.rotation.x = -Math.PI / 2;
 seaTint.position.y = waterY + 0.1;
 scene.add(seaTint);
 
-// Box with a jagged top and displaced faces, coloured blue at the base to white at the top.
+
+
+
+
+
+
+// Box with a jagged top and displaced faces, coloured blue at the base to white at the top
 function makeGlacierWall(width, height, depth) {
     const geo = new THREE.BoxGeometry(width, height, depth, 36, 8, 4);
     const p = geo.attributes.position;
@@ -361,7 +341,11 @@ function makeGlacierWall(width, height, depth) {
     return wall;
 }
 
-// Distorted icosahedron. `blueness` (0 to 1) tints the upper part.
+
+
+
+
+// Distorted icosahedron `blueness` (0 to 1) tints the upper part
 function makeIceberg(size, blueness) {
     const geo = new THREE.IcosahedronGeometry(1, 2);
     const p = geo.attributes.position;
@@ -372,11 +356,13 @@ function makeIceberg(size, blueness) {
     for (let v = 0; v < p.count; v++) {
         let x = p.getX(v), y = p.getY(v), z = p.getZ(v);
         const r = 1 + iceNoise(x * 3, y * 3, z * 3) * 0.25;
-        x *= r * sx;
-        z *= r * sz;
-        y = y > 0 ? y * stretch * r : y * 0.5;  // stretch above the waterline, flatten below
+        x *= r*sx;
+        z *= r*sz;
+        y = y > 0 ? y*stretch * r : y*0.5;  // stretch above the waterline, flatten below
         const pinch = y > 0.5 ? Math.max(0.35, 1 - (y - 0.5) * 0.6) : 1;  // taper the peak
         p.setXYZ(v, x * pinch * size, y * size, z * pinch * size);
+
+
 
         const c = deep.clone().lerp(top, THREE.MathUtils.clamp((y + 0.3) / 1.5, 0, 1));
         colors.push(c.r, c.g, c.b);
@@ -385,11 +371,9 @@ function makeIceberg(size, blueness) {
     return new THREE.Mesh(geo, glacierMaterial);
 }
 
-// Shared by all walls and icebergs; their colour comes from the vertices.
-// The emissive tint keeps shadowed faces blue.
+// Shared by all walls and icebergs color comes from the vertices
 const glacierMaterial = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x88aacc, emissive: 0x2a5a8a });
 
-// Random point between minR and maxR from the origin that is well clear of the track.
 const shoreSpots = track_curve.getSpacedPoints(300);
 function randomSeaSpot(minR, maxR) {
     while (true) {
@@ -401,7 +385,7 @@ function randomSeaSpot(minR, maxR) {
     }
 }
 
-// Five glacier walls around the horizon, each turned to face the origin.
+//five glacier walls around the horizon -- face orgin
 for (let k = 0; k < 5; k++) {
     const a = (k + rng(-0.25, 0.25)) / 5 * Math.PI * 2;
     const r = rng(430, 520);
@@ -411,7 +395,7 @@ for (let k = 0; k < 5; k++) {
     scene.add(wall);
 }
 
-// Icebergs. More distant ones can be larger so they remain visible.
+//Icebergs
 for (let k = 0; k < 36; k++) {
     const spot = randomSeaSpot(90, 420);
     const berg = makeIceberg(rng(8, 20) + Math.hypot(spot.x, spot.z) * rng(0, 0.06), Math.random());
@@ -420,7 +404,7 @@ for (let k = 0; k < 36; k++) {
     scene.add(berg);
 }
 
-// Static ice floes.
+//Static ice floes
 const floeMaterial = new THREE.MeshPhongMaterial({ color: 0xf4fbff, flatShading: true });
 const floeGeometry = new THREE.IcosahedronGeometry(1, 0);
 for (let k = 0; k < 90; k++) {
@@ -432,12 +416,19 @@ for (let k = 0; k < 90; k++) {
     scene.add(floe);
 }
 
-// ---- Ice blocks, presents and mystery boxes ----
-// Each stores userData.dist, lane and size, which collision checks and the AI rely on.
+
+
+
+
+//TRACK STUFF
+
+
+
+//Ice blocks, presents and mystery boxes
 const obs_count = 14;
 const obstacles = [];
 
-// Random number in [min, max). Used earlier in the file, which works because functions are hoisted.
+// Random number in [min, max)
 function rng(min, max) {
     return Math.random() * (max - min) + min
 }
@@ -447,7 +438,7 @@ const iceBlockMaterial = new THREE.MeshPhongMaterial({ color: 0x60b9e8 });
 
 function addIceBlock(x, y, z, dist, lane) {
     const block = new THREE.Mesh(iceBlockGeometry, iceBlockMaterial);
-    block.position.set(x, y + 0.75, z);
+    block.position.set(x, y+0.75, z);
     block.userData = { dist, lane, size: 1.5 };
     scene.add(block);
     obstacles.push(block);
@@ -462,7 +453,7 @@ for (let i = 0; i < obs_count; i++) {
 
 const presents = [];
 const MAX_PRESENTS = 10;
-const PRESENT_BOOST = 0.06;  // fraction of base speed gained per present
+const PRESENT_BOOST = 0.06;  //fraction of base speed gained per present
 
 const presentWrap = new THREE.MeshPhongMaterial({ color: 0xe0334a });
 const presentRibbon = new THREE.MeshPhongMaterial({ color: 0xffd166 });
@@ -486,13 +477,13 @@ function addPresent(x, y, z, dist, lane) {
     presents.push(gift);
 }
 
-// Spacing checks: true if something is within 6 units along and 3 across.
-// They don't account for the wrap at the start line.
+//Spacing checks
 function nearIce(dist, lane) {
     return obstacles.some(b => Math.abs(b.userData.dist - dist) < 6 && Math.abs(b.userData.lane - lane) < 3);
 }
 
-// One present per ice block, not overlapping ice or other presents.
+// One present per ice block
+//flag: check no overlapping
 const PRESENT_COUNT = obs_count;
 function nearPresent(dist, lane) {
     return presents.some(g => Math.abs(g.userData.dist - dist) < 6 && Math.abs(g.userData.lane - lane) < 3);
@@ -506,13 +497,12 @@ while (presents.length < PRESENT_COUNT) {
     addPresent(f.x, f.y + 1.1, f.z, dist, lane);
 }
 
-// Mystery boxes: rows of three across the track. Each box gives a random item and respawns later.
+// Mystery boxes
 const mysteryBoxes = [];
-const respawning = [];  // collected boxes waiting to return
+const respawning = [];  //collected boxes waiting to return
 const MYSTERY_ROWS = 3;
-const MYSTERY_RESPAWN = 8;  // seconds
+const MYSTERY_RESPAWN = 8;  //in seconds
 
-// Texture: "?" on a gradient, drawn on a canvas.
 const mysteryCanvas = document.createElement('canvas');
 mysteryCanvas.width = mysteryCanvas.height = 128;
 const mysteryCtx = mysteryCanvas.getContext('2d');
@@ -544,29 +534,29 @@ function addMysteryBox(x, y, z, dist, lane) {
     mysteryBoxes.push(box);
 }
 
-// True if any ice, present or mystery box is nearby.
+//True if any ice present or mystery box is nearby
 function isCrowded(dist, lane) {
     return [obstacles, presents, mysteryBoxes].some(list =>
         list.some(b => Math.abs(b.userData.dist - dist) < 6 && Math.abs(b.userData.lane - lane) < 3));
 }
 
 const MYSTERY_LANES = [-3.5, 0, 3.5];
-// One row per equal section of the lap, randomly placed within the middle of that section.
+// One row per equal section of the lap, randomly placed within the middle of that section
 const MYSTERY_SPAN = track_length / MYSTERY_ROWS;
-const MYSTERY_JITTER = 0.3;  // maximum offset from the section centre, as a fraction of its length
+const MYSTERY_JITTER = 0.3;  //maximum offset
 for (let row = 0; row < MYSTERY_ROWS; row++) {
     let dist;
     do {
         dist = (row + 0.5 + rng(-MYSTERY_JITTER * 1000, MYSTERY_JITTER * 1000) / 1000) * MYSTERY_SPAN;
-    } while (dist < 60 || dist > track_length - 60 || MYSTERY_LANES.some(lane => isCrowded(dist, lane)));  // also keep clear of the start line
+    } while (dist < 60 || dist > track_length - 60 || MYSTERY_LANES.some(lane => isCrowded(dist, lane)));
     for (const lane of MYSTERY_LANES) {
         const f = trackFrame(dist, lane);
         addMysteryBox(f.x, f.y + 1.3, f.z, dist, lane);
     }
 }
 
-// ---- Particle bursts ----
-// Shards are moved and removed in animate.
+// PARTICLE BURSTS
+
 const shards = [];
 const shardGeometry = new THREE.TetrahedronGeometry(0.25);
 const iceShardMaterial = new THREE.MeshPhongMaterial({ color: 0xbfe8ff, emissive: 0x4aa6e0 });
@@ -584,8 +574,8 @@ function spawnBurst(position, material, count) {
     }
 }
 
-// ---- HUD ----
-// Each *Shown variable caches the displayed value so the DOM is only updated on change.
+// HUD
+// Each *Shown variable caches the displayed value so the DOM is only updated on change
 const pres = document.createElement('div');  // present count
 pres.style.cssText = 'position:fixed;top:14px;left:18px;font:700 26px/1.3 system-ui,sans-serif;color:#fff;' +
     'text-shadow:0 2px 6px rgba(0,40,80,.7);pointer-events:none';
@@ -621,24 +611,16 @@ finish.position.set(finishFrame.x, finishFrame.y - 0.07, finishFrame.z);
 scene.add(finish);
 
 
-// ---- Christmas trees ----
-// Geometry and materials are shared between trees.
+// CHRISTMAS TREES
 const treeGreen = new THREE.MeshPhongMaterial({ color: 0x146b34 });
 const trunkBrown = new THREE.MeshPhongMaterial({ color: 0x754321 });
 const bulbColors = [0xff3333, 0xffff44, 0x44aaff];
-const bulbGeometry = new THREE.SphereGeometry(0.18, 8, 8);
-const glowGeometry = new THREE.SphereGeometry(0.4, 8, 8);
-const trunkGeometry = new THREE.CylinderGeometry(0.25, 0.3, 2.0, 8);
-const leafGeometries = [0, 1, 2].map(i => new THREE.ConeGeometry(1.4 - i * 0.3, 2, 8));
+const bulbGeometry = new THREE.SphereGeometry(0.18,8,8);
+const glowGeometry = new THREE.SphereGeometry(0.4,8,8);
+const trunkGeometry = new THREE.CylinderGeometry(0.25,0.3,2.0,8);
+const leafGeometries = [0, 1, 2].map(i => new THREE.ConeGeometry(1.4 - i*0.3, 2, 8));
 const bulbMaterials = bulbColors.map(color => new THREE.MeshBasicMaterial({ color }));
-const glowMaterials = bulbColors.map(color => new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.2,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-}));
-// withLight adds a real point light at bulb number lightIndex.
+const glowMaterials = bulbColors.map(color => new THREE.MeshBasicMaterial({color,transparent: true,opacity: 0.2,blending: THREE.AdditiveBlending,depthWrite: false}));
 function createTree(withLight = false, lightIndex = 0) {
     const tree = new THREE.Group();
     const trunk = new THREE.Mesh(trunkGeometry, trunkBrown);
@@ -649,69 +631,64 @@ function createTree(withLight = false, lightIndex = 0) {
         leaves.position.y = 1.8 + i*0.85;
         tree.add(leaves);
     }
-
-
     const heights = [1.15, 2.0, 2.9];
     const radii = [1.16, 0.93, 0.68];
     const angles = [0, 0.9, -0.8];
     const bulbs = [];
     for (let i = 0; i < 3; i++) {
         const bulb = new THREE.Mesh(bulbGeometry, bulbMaterials[i]);
-        bulb.position.set(Math.sin(angles[i]) * radii[i], heights[i], Math.cos(angles[i]) * radii[i]);
+        bulb.position.set(Math.sin(angles[i])*radii[i], heights[i], Math.cos(angles[i])*radii[i]);
         const glow = new THREE.Mesh(glowGeometry, glowMaterials[i]);
         bulb.add(glow);
         tree.add(bulb);
         bulbs.push(bulb);
     }
     if (withLight) {
-    const light = new THREE.PointLight(bulbColors[lightIndex],110,35);
-    light.position.copy(bulbs[lightIndex].position);
-    tree.add(light);
-}
-    tree.scale.setScalar(rng(1.6, 2.2));
-    tree.rotation.y = rng(0, Math.PI * 2);
+        const light = new THREE.PointLight(bulbColors[lightIndex],110,35);
+        light.position.copy(bulbs[lightIndex].position);
+        tree.add(light);
+    }
+    tree.scale.setScalar(rng(1.6,2.2));
+    tree.rotation.y = rng(0, Math.PI*2);
     scene.add(tree);
     return tree;
 }
 
-// Trees on both sides of the track. A downward ray finds the ground height; underwater spots are skipped.
+//trees on both sides of the track raycasting makes them steady
 const treeRaycaster = new THREE.Raycaster();
 const down = new THREE.Vector3(0, -1, 0);
 
 snow.updateMatrixWorld(true);
 
 for (let i = 0; i < 15; i++) {
-    const dist = (i / 15) * track_length;
-
+    const dist = (i/15) * track_length;
     for (const side of [-1, 1]) {
-        const f = trackFrame(dist, side * (track_width / 2 + 9));
-
+        const f = trackFrame(dist, side * (track_width / 2+9));
         treeRaycaster.set(
             new THREE.Vector3(f.x, 500, f.z),
             down
         );
 
         const hits = treeRaycaster.intersectObject(snow);
-
         if (hits.length > 0 && hits[0].point.y > waterY) {
-            // Only two trees get lights.
-            const withLight = (i === 0 && side === -1) ||
-                              (i === 8 && side === 1);
+            //Only two trees get lights for performance, can adjust later
+            const withLight = (i===0 && side===-1) ||
+                              (i===8 && side===1);
 
-            const tree = createTree(withLight, side === -1? 0 : 2);
+            const tree = createTree(withLight, side=== -1? 0 : 2);
             tree.position.copy(hits[0].point);
         }
     }
 }
 
-// ---- Gift pile at the finish line ----
-// Hidden until partway through the final lap; scatters when a penguin hits it (see animate).
+// Giftpile
+// Hidden until final lap, animate does collision
 const giftPile = new THREE.Group();
 const giftRibbonMaterial = new THREE.MeshPhongMaterial({ color: 0xffd700 });
 function createGift(x, y, z, size, color) {
     const gift = new THREE.Group();
     const box = new THREE.Mesh(
-        new THREE.BoxGeometry(size, size, size),
+        new THREE.BoxGeometry(size,size, size),
         new THREE.MeshPhongMaterial({ color: color })
     );
     gift.add(box);
@@ -726,11 +703,10 @@ function createGift(x, y, z, size, color) {
     gift.add(ribbon1);
     gift.add(ribbon2);
     gift.position.set(x, y + size/2, z);
-    gift.userData.groundY = size/2;  // resting height after scattering
+    gift.userData.groundY = size/2;  //resting height after scattering
     giftPile.add(gift);
 }
-
-
+//gifts in gift stack
 createGift(-3.6, 0, 0, 2.4, 0xff0000);
 createGift(-1.2, 0, 0, 2.4, 0x00aa00);
 createGift(1.2, 0, 0, 2.4, 0x3366ff);
@@ -757,8 +733,7 @@ christmasLight.position.set(finishFrame.x, finishFrame.y + 7, finishFrame.z);
 scene.add(christmasLight);
 christmasLight.visible = false;
 
-// ---- Penguins ----
-// Builds an upright penguin facing -z. Its matrix is set manually by updatePenguinMatrix.
+// PENGUIINS
 function createPenguin(color) {
     const penguin = new THREE.Group();
     const black = new THREE.MeshPhongMaterial({ color });
@@ -803,14 +778,16 @@ function createPenguin(color) {
     return penguin;
 }
 
-// Index 0 is the player; the others are computer controlled.
+// Index 0 is the player
+// the others are AI controlled
 const AI_COUNT = 4;
 const PLAYER_SPEED = 18;  // base units per second
-const PLAYER_BOOST = 13;  // added while up is held
-const AI_FASTER = [1, 3];  // range added to each AI's base speed
+const PLAYER_BOOST = 13;  //added while up is held
+const AI_FASTER = [1, 3];  //range added to each AI base speed
 const penguinColors = [0x181818, 0x314a8a, 0x6a3c75, 0x8a3a31, 0x2f6b4f];
 
-// Starting grid, one [lane, row] per penguin.
+// Starting grid 
+// [lane, row]
 const GRID_SLOTS = [[0, 0], [-2.5, 0], [2.5, 0], [-1.25, 1], [1.25, 1]];
 const GRID_ROW_GAP = 2.7;
 const penguins = [];
@@ -819,21 +796,24 @@ for (let i = 0; i <= AI_COUNT; i++) {
     const speed = i === 0 ? PLAYER_SPEED : PLAYER_SPEED + rng(...AI_FASTER);
     const penguin = {
         mesh: createPenguin(penguinColors[i]), dist: 8 - row * GRID_ROW_GAP, lane,
-        speed, vel: speed, flap: i * 2, slope: 0, spin: 0, spinning: false, roll: 0, rolling: false,
+        speed, vel: speed, flap: i * 2, slope: 0,spin: 0, spinning: false, roll: 0, rolling: false,
         rollCooldown: 0, presents: 0, item: null, itemDelay: 0, itemAge: 0, boost: 0, shield: 0, frozen: 0, laps: 1, points: 0
     };
-    // AI-only state.
+
+
+    //AI only
     if (i > 0) {
         penguin.ai = true;
         penguin.skill = 0.9 - (i - 1) * 0.05;  // chance to react to a hazard (0.9 down to 0.75)
         penguin.seen = new Set();  // ice it has already decided about
-        penguin.noticed = new Map();  // bombs and snowballs it has already assessed
+        penguin.noticed = new Map();  //bombs and snowballs it has already assessed
     }
     penguins.push(penguin);
 }
 
-// Shield and freeze visuals are separate from the penguin group, so snowball rays don't hit them
-// and they don't inherit its spin or roll.
+// Shield and freeze visuals are separate from the penguin group
+// so snowball rays don't hit them
+// and they don't inherit its spin or roll
 const shieldGeometry = new THREE.SphereGeometry(1, 20, 14);
 const shieldMaterial = new THREE.MeshPhongMaterial({
     color: 0x9fe8ff, transparent: true, opacity: 0.3, shininess: 100, specular: 0xffffff, depthWrite: false
@@ -843,40 +823,44 @@ const frozenMaterial = new THREE.MeshPhongMaterial({
     color: 0xaee6ff, transparent: true, opacity: 0.55, shininess: 90, specular: 0xffffff, depthWrite: false
 });
 for (const p of penguins) {
-    p.lastDist = p.dist;  // previous position, for stopAtPenguins
+    p.lastDist = p.dist;  // previous position 4 stopAtPenguins
     p.lastLane = p.lane;
     p.mesh.userData.owner = p;  // maps a ray hit back to its penguin
-    p.targets = penguins.filter(q => q !== p).map(q => q.mesh);  // meshes p's snowballs can hit
+    p.targets = penguins.filter(q => q !== p).map(q => q.mesh);
     p.shieldMesh = new THREE.Mesh(shieldGeometry, shieldMaterial);
     p.shieldMesh.scale.set(1.3, 1.2, 2.0);
     p.iceMesh = new THREE.Mesh(frozenGeometry, frozenMaterial);
     for (const effect of [p.shieldMesh, p.iceMesh]) {
-        effect.rotation.order = 'YXZ';  // heading first, then slope
+        effect.rotation.order = 'YXZ';  //heading then slope
         effect.visible = false;
         scene.add(effect);
     }
 }
 
 const player = penguins[0];
-// ---- Winner banner and restart button ----
-// The banner is attached to the camera so it stays on screen.
+
+
+
+
+//END SCREEN
+
+//The banner/plane is attached to the camera
 const victoryCanvas = document.createElement('canvas');
 victoryCanvas.width = 1024;
 victoryCanvas.height = 256;
 const victoryCtx = victoryCanvas.getContext('2d');
 const victoryTexture = new THREE.CanvasTexture(victoryCanvas);
-const victoryScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(5, 1.25),
-    new THREE.MeshBasicMaterial({map: victoryTexture,transparent: true,depthTest: false}));
+const victoryScreen = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({map: victoryTexture,transparent: true,depthTest: false}));
 victoryScreen.position.set(0, 0, -6);
 victoryScreen.renderOrder = 999;
 victoryScreen.visible = false;
 camera.add(victoryScreen);
-scene.add(camera);  // needed for the camera's children to render
+scene.add(camera);  
 const penguinNames = ['Black', 'Blue', 'Purple', 'Red/Orange', 'Green'];
 const restartButton = document.createElement('button');
 restartButton.textContent = 'Play Again';
 restartButton.hidden = true;
+//html
 restartButton.onclick = function() {
     location.reload();
 };
@@ -887,7 +871,10 @@ restartButton.style.transform = 'translateX(-50%)';
 restartButton.style.zIndex = '1000';
 document.body.appendChild(restartButton);
 
-// ---- Place readout and minimap ----
+
+
+
+//other on screen details
 const placeBox = document.createElement('div');
 placeBox.style.cssText = 'position:fixed;bottom:18px;left:18px;font:800 54px/1 system-ui,sans-serif;color:#fff;' +
     'text-shadow:0 2px 8px rgba(0,40,80,.8);pointer-events:none';
@@ -903,7 +890,6 @@ miniMap.style.cssText = 'position:fixed;bottom:18px;right:18px;width:' + MAP_SIZ
 document.body.appendChild(miniMap);
 const mapCtx = miniMap.getContext('2d');
 
-// Fit the track into the map. The outline is drawn once to an offscreen canvas.
 const mapPoints = [];
 for (let i = 0; i < 200; i++) mapPoints.push(track_curve.getPointAt(i / 200));
 const mapMin = { x: Infinity, z: Infinity };
@@ -913,7 +899,6 @@ for (const q of mapPoints) {
     mapMin.z = Math.min(mapMin.z, q.z); mapMax.z = Math.max(mapMax.z, q.z);
 }
 const mapScale = (MAP_SIZE - 2 * MAP_PAD) / Math.max(mapMax.x - mapMin.x, mapMax.z - mapMin.z);
-// World x/z to minimap pixels, centred on the shorter axis.
 const mapX = x => MAP_PAD + (x - mapMin.x) * mapScale + ((MAP_SIZE - 2 * MAP_PAD) - (mapMax.x - mapMin.x) * mapScale) / 2;
 const mapY = z => MAP_PAD + (z - mapMin.z) * mapScale + ((MAP_SIZE - 2 * MAP_PAD) - (mapMax.z - mapMin.z) * mapScale) / 2;
 const mapTrack = document.createElement('canvas');
@@ -926,7 +911,7 @@ mapTrack.width = mapTrack.height = MAP_SIZE;
     c.closePath();
     c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 5.5; c.stroke();
     c.strokeStyle = 'rgba(70,95,130,.95)'; c.lineWidth = 3; c.stroke();
-    // start line marker
+    //start line marker
     const f = trackFrame(0, 0);
     c.fillStyle = '#ffd166';
     c.fillRect(mapX(f.x) - 3, mapY(f.z) - 3, 6, 6);
@@ -948,14 +933,14 @@ function drawMiniMap() {
     }
 }
 
-// ---- Scoring ----
+//SCORES
 const ICE_POINTS = 15;
 const ICE_PENALTY = 10;
 const PRES_POINTS = 5;
 const SNOW_POINTS = 25;
 const SNOW_PENALTY = 10;
 
-// The player's position (1 = first). Also records finishing order, so it must run every frame.
+// The player's position (1 = first) and recording finishing order
 let finishCount = 0;
 function currentPlace() {
     for (const p of penguins) {
@@ -966,14 +951,15 @@ function currentPlace() {
         : player.finishOrder === undefined && raceProgress(p) > raceProgress(player))).length;
     return ahead + 1;
 }
-// ---- Input and intro state ----
+
+//intro
 const keys = { left: false, right: false, up: false };
 const clock = new THREE.Clock();
 
-// Before the race the camera flies around the track.
-const INTRO_TIME = 10;  // seconds
+//camera flies around to show scene
+const INTRO_TIME = 10;  //in seconds
 let introTime = 0;
-const introCenter = new THREE.Vector3();  // average of the track points
+const introCenter = new THREE.Vector3();  //average of the track points
 for (const s of shoreSpots) introCenter.add(s);
 introCenter.divideScalar(shoreSpots.length);
 
@@ -985,7 +971,7 @@ function onKeyDown(event) {
     if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') keys.right = true;
     if (event.key === 'ArrowUp' || event.key.toLowerCase() === 'w') keys.up = true;
 
-    // Enter skips the intro and starts the music.
+    //Enter skips the intro and can then starts the music
     if (event.key === 'Enter') {
         introTime = INTRO_TIME;
         music.play();
@@ -994,7 +980,7 @@ function onKeyDown(event) {
     if (event.key.toLowerCase() === 'e' && introTime >= INTRO_TIME) useItem(player);
 
     if (event.code === 'Space') {
-        event.preventDefault();  // stop page scrolling
+        event.preventDefault();  //stop page scrolling
         if (introTime >= INTRO_TIME) startRoll(player);
     }
 }
@@ -1016,17 +1002,17 @@ function onWindowResize() {
 }
 
 
-// Updates the penguin's world position, direction and slope from dist and lane.
+//Updates the penguin's world position + direction and slope from dist and lane
 function placeOnTrack(p) {
     const f = trackFrame(p.dist, p.lane);
     p.x = f.x; p.y = f.y; p.z = f.z; p.dir = f.dir; p.slope = f.slope;
 }
 
-// Builds the penguin's transform. Order matters. As applied to the model, from last call to first:
-// lay it flat, centre it, roll it, spin it, tilt to the slope, turn to the heading, move into place.
-const _step = new THREE.Matrix4();  // reused to avoid allocations
+// Builds the penguin's transform
+//remeber order matters
+const _step = new THREE.Matrix4();  //reused
 function updatePenguinMatrix(p) {
-    const hop = Math.sin(p.roll / 2);  // lift so the roll clears the ground
+    const hop = Math.sin(p.roll / 2);
     p.mesh.matrix.makeTranslation(p.x, p.y + hop, p.z)
         .multiply(_step.makeRotationY(headingOf(p.dir)))
         .multiply(_step.makeRotationX(Math.atan(p.slope)))
@@ -1035,10 +1021,14 @@ function updatePenguinMatrix(p) {
         .multiply(_step.makeRotationX(-p.roll))
         .multiply(_step.makeTranslation(0, 0, 1.25))
         .multiply(_step.makeRotationX(-Math.PI / 2));
-    p.mesh.matrixWorldNeedsUpdate = true;  // needed because matrixAutoUpdate is off
+    p.mesh.matrixWorldNeedsUpdate = true;  //note matrixAutoUpdate is off
 }
 
-// Adds points, or subtracts them if deduct is true. Score never goes below 0.
+
+
+
+// +- points
+// Score never negative
 function updatePoints(p, pointNum, deduct) {
     if (deduct === true) {
         if (p.points < pointNum) { p.points = 0; }
@@ -1047,8 +1037,8 @@ function updatePoints(p, pointNum, deduct) {
     else { p.points += pointNum; }
 }
 
-// Returns the first item in `things` overlapping penguin p, or null.
-// Compares track coordinates (dist, lane), so the hitbox doesn't change with track direction.
+// Returns the first item in `things` overlapping penguin p, or null
+// Compares track coordinates (dist, lane), so the hitbox doesn't change with track direction
 function findCollision(p, things) {
     for (const thing of things) {
         const { dist, lane, size } = thing.userData;
@@ -1057,15 +1047,15 @@ function findCollision(p, things) {
     return null;
 }
 
-// Starts a forward roll, which protects against spin-outs.
+// Starts a forward roll--> protects against spin-outs
 function startRoll(p) {
     if (p.rolling || p.spinning || p.rollCooldown > 0 || p.frozen > 0) return;
     p.rolling = true;
     p.roll = 0;
 }
 
-// Penalty for being hit: spin, lose a present, drop to minimum speed.
-// Ignored while rolling, spinning or frozen.
+// Penalty for being hit: spin, lose a present, drop to minimum speed
+// Ignored while rolling spinning or frozen
 function spinOut(p) {
     if (p.rolling || p.spinning || p.frozen > 0) return;
     p.spinning = true;
@@ -1074,7 +1064,8 @@ function spinOut(p) {
     p.vel = 4.5;
 }
 
-// The block always breaks. Rolling earns points; otherwise points are deducted.
+// The block always breaks rolling earns points 
+// else points are deducted
 function hitIce(p, block) {
     scene.remove(block);
     obstacles.splice(obstacles.indexOf(block), 1);
@@ -1086,7 +1077,7 @@ function hitIce(p, block) {
     spinOut(p);
 }
 
-// Collecting a present raises cruising speed and score without interrupting movement.
+//Collecting a present raises cruising speed + score
 function collectPresent(p, gift) {
     scene.remove(gift);
     presents.splice(presents.indexOf(gift), 1);
@@ -1095,14 +1086,16 @@ function collectPresent(p, gift) {
     updatePoints(p, PRES_POINTS, false);
 }
 
-// ---- Penguin-to-penguin blocking ----
-// Each penguin is a rectangle in track coordinates. Only the moving penguin is repositioned;
-// the one it hits is left where it is. Width includes the flapping flippers.
+//Penguin to penguin blocking
+// Each penguin is a rectangle in track coordinates
+// Only the moving penguin is repositioned
+// the one it hits is left where it is
+//  Width includes the flapping flippers
 const PENGUIN_LENGTH = 2.6;
 const PENGUIN_WIDTH = 2.5;
-const TOUCH = 0.0001;  // tolerance so touching doesn't count as overlap
+const TOUCH = 0.0001;  //tolerance (so touching doesn't count as overlap)
 
-// Signed distance from b to a along the loop, taking the shorter way round.
+//Signed distance from b to a along the loop taking the shortest way round
 function alongGap(a, b) {
     const gap = a - b;
     if (gap > track_length / 2) return gap - track_length;
@@ -1114,25 +1107,24 @@ function overlapping(along, side) {
     return Math.abs(along) < PENGUIN_LENGTH - TOUCH && Math.abs(side) < PENGUIN_WIDTH - TOUCH;
 }
 
-// Resolves overlaps after p moves. The previous position shows which side it came from.
+//Resolves overlaps after p moves
 function stopAtPenguins(p, prevDist, prevLane) {
-    if (p.dist >= track_length) return;  // finished penguins don't block
+    if (p.dist >= track_length) return;  //finished penguins don't block
 
-    for (let pass = 0; pass < 2; pass++) {  // second pass catches overlaps created by the first
+    for (let pass = 0; pass < 2; pass++) {  //second pass catches overlaps created by the first
         for (const q of penguins) {
             if (q === p || q.dist >= track_length) continue;
             const along = alongGap(p.dist, q.dist);
             const side = p.lane - q.lane;
             if (!overlapping(along, side)) continue;
 
-            // Block along whichever axis was clear before this move.
-            const prevAlong = alongGap(prevDist, q.dist);
+            const prevAlong= alongGap(prevDist, q.dist);
             const prevSide = prevLane - q.lane;
             const alongWasClear = Math.abs(prevAlong) >= PENGUIN_LENGTH - TOUCH;
-            const sideWasClear = Math.abs(prevSide) >= PENGUIN_WIDTH - TOUCH;
+            const sideWasClear = Math.abs(prevSide) >= PENGUIN_WIDTH-TOUCH;
             let stopAlong;
             if (alongWasClear !== sideWasClear) stopAlong = alongWasClear;
-            else stopAlong = PENGUIN_LENGTH - Math.abs(along) < PENGUIN_WIDTH - Math.abs(side);  // corner hit: use the shallower overlap
+            else stopAlong = PENGUIN_LENGTH - Math.abs(along)< PENGUIN_WIDTH - Math.abs(side);  //corner hit
 
             if (!stopAlong) {
                 const laneBefore = p.lane;
@@ -1152,27 +1144,37 @@ function stopAtPenguins(p, prevDist, prevLane) {
     }
 }
 
-// ---- AI tuning ----
-// "Rubber-banding": AI penguins speed up when behind the player and are capped when ahead.
-const AI_DIFFICULTY = 1;  // scales catch-up speed; 0 disables it
-const RUBBER_RANGE = 120;  // lead at which the speed cap is tightest
-const CATCHUP_START = 15;  // distance behind where catch-up begins
+
+
+
+//AI tuning
+
+
+
+// Rubber-banding = AI penguins speed up when behind the player and are capped when ahead
+const AI_DIFFICULTY = 1;  // scales catch-up speed
+//0 disables it
+
+const RUBBER_RANGE = 120;  //lead at which the speed cap is tightest
+const CATCHUP_START = 15;  //distance behind where catch up begins
 const CATCHUP_FULL = 80;  // distance behind that triggers a full chase
 const CATCHUP_PATIENCE = 8;  // seconds behind that also triggers a chase
-const RUBBER_CATCHUP = 22;  // maximum extra speed
-const RUBBER_LEAD_NEAR = 8;  // cap above player cruising speed when just ahead
-const RUBBER_LEAD_FAR = 3;  // cap above it when far ahead
-const AI_LOOKAHEAD = 12;  // hazard lookahead, plus 0.9 * speed
-const AI_ICE_CLEARANCE = 2.2;  // lane gap to pass ice
-const AI_BOMB_CLEARANCE = 4;  // lane gap to pass a bomb
-const AI_DODGE_RATE = 12;  // sideways speed
+const RUBBER_CATCHUP = 22;  //max extra speed
+const RUBBER_LEAD_NEAR = 8;  // cap above player cruising speed when ahead
+const RUBBER_LEAD_FAR = 3;  //cap above it when far ahead
+const AI_LOOKAHEAD = 12;  //hazard lookahead, do plus 0.9*speed
+const AI_ICE_CLEARANCE = 2.2;  //lane gap to pass ice
+const AI_BOMB_CLEARANCE = 4;  //lane gap to pass a bomb
 
-// Total distance raced, including completed laps.
+const AI_DODGE_RATE = 12;  //sideways speed
+
+// Total distance raced -- completed laps included
 function raceProgress(p) {
-    return (p.laps - 1) * track_length + p.dist;
+    return (p.laps-1) * track_length+p.dist;
 }
 
-// Extra speed for an AI that is behind the player. A "chase" lasts until it draws level.
+// Extra speed for an AI that is behind the player
+//chase lasts until even
 function aiBoost(p, dt = 0) {
     if (player.laps >= TOTAL_LAPS && player.dist >= track_length) return 0;
     const behind = raceProgress(player) - raceProgress(p);
@@ -1186,7 +1188,7 @@ function aiBoost(p, dt = 0) {
     return pull * RUBBER_CATCHUP * AI_DIFFICULTY;
 }
 
-// Speed cap for an AI that is ahead, so the player can catch it using the up key.
+// speed cap for an AI once it is ahead
 function aiSpeedCeiling(p) {
     if (player.laps >= TOTAL_LAPS && player.dist >= track_length) return Infinity;
     const lead = raceProgress(p) - raceProgress(player);
@@ -1195,7 +1197,8 @@ function aiSpeedCeiling(p) {
     return player.speed * (1 + PRESENT_BOOST * player.presents) + RUBBER_LEAD_NEAR + (RUBBER_LEAD_FAR - RUBBER_LEAD_NEAR) * pull;
 }
 
-// Lane of the best reachable item in `list` within `range`, or null. Skips items near ice.
+//lane of the best reachable item in `list` within `range` or null
+// skips items near ice
 function bestPickup(p, list, range) {
     let best = null, bestScore = Infinity;
     for (const thing of list) {
@@ -1207,7 +1210,7 @@ function bestPickup(p, list, range) {
     return best ? best.userData.lane : null;
 }
 
-// Target lane: line up a snowball shot, else seek a mystery box (if empty-handed), else a present.
+// Target lane
 function aiPickupLane(p) {
     if (p.item === 'snowball') {
         const ahead = nearestAhead(p);
@@ -1225,23 +1228,29 @@ function dodgeAround(p, lane, clearance, dt) {
     const offset = p.lane - lane;
     if (Math.abs(offset) >= clearance) return;
     let away = offset === 0 ? (lane <= 0 ? 1 : -1) : Math.sign(offset);
-    if (Math.abs(lane + away * clearance) > 5) away = -away;  // too close to the edge, so pass the other side
+    if (Math.abs(lane + away * clearance) > 5) away = -away;  //too close to the edge -pass
     p.lane += away * AI_DODGE_RATE * dt;
 }
 
-// True if another penguin's snowball is behind p, within `reach`, and likely to hit.
+
+
 function snowballIncoming(p, s, reach) {
     const behind = alongGap(p.dist, s.dist);
     const aimedAtP = s.target ? s.target === p : Math.abs(s.lane - p.lane) < 1.6;
     return s.owner !== p && aimedAtP && behind > 0 && behind < reach;
 }
 
-// Per-frame AI: steering, dodging, rolling and item use. Later steering can override earlier.
+
+
+// Per-frame AI
+
+
+//steering + dodging + rolling and item use
 function aiDrive(p, dt) {
     const lane = aiPickupLane(p);
     if (lane !== null) p.lane += THREE.MathUtils.clamp(lane - p.lane, -6 * dt, 6 * dt);
 
-    // Steer around a penguin directly ahead.
+    //Steer around a penguin directly ahead
     for (const q of penguins) {
         const ahead = alongGap(q.dist, p.dist);
         if (q !== p && q.dist < track_length && ahead > 0 && ahead < 10 && Math.abs(q.lane - p.lane) < PENGUIN_WIDTH) {
@@ -1250,28 +1259,32 @@ function aiDrive(p, dt) {
         }
     }
 
-    // Avoid ice and landed bombs.
+    //Avoid ice and bombs
     const look = AI_LOOKAHEAD + p.vel * 0.9;
     for (const block of obstacles) {
         const ahead = alongGap(block.userData.dist, p.dist);
-        if (ahead > 0 && ahead < look) dodgeAround(p, block.userData.lane, AI_ICE_CLEARANCE, dt);
+        if (ahead>0 && ahead<look) dodgeAround(p, block.userData.lane, AI_ICE_CLEARANCE, dt);
     }
     for (const bomb of bombs) {
         const s = bomb.userData;
         const ahead = alongGap(s.dist, p.dist);
-        if (s.owner === p || s.flight < BOMB_FLIGHT || ahead <= 0 || ahead > look) continue;
+        if (s.owner===p || s.flight < BOMB_FLIGHT || ahead <= 0 || ahead > look) continue;
         if (!p.noticed.has(bomb)) p.noticed.set(bomb, Math.random() < p.skill);
         if (p.noticed.get(bomb)) dodgeAround(p, s.lane, AI_BOMB_CLEARANCE, dt);
     }
 
-    // Roll if ice or a snowball is about to hit. Each hazard gets one attempt.
+    //Roll if ice or a snowball is about to hit
+    //one attempt per hazard
     for (const block of obstacles) {
         const ahead = alongGap(block.userData.dist, p.dist);
-        if (ahead > 0 && ahead < p.vel * 0.3 && Math.abs(block.userData.lane - p.lane) < 1.8 && !p.seen.has(block)) {
+        if (ahead > 0 && ahead < p.vel*0.3 && Math.abs(block.userData.lane - p.lane) < 1.8 && !p.seen.has(block)) {
             p.seen.add(block);
             if (Math.random() < p.skill) startRoll(p);
         }
     }
+
+
+
     for (const ball of snowballs) {
         if (!p.noticed.has(ball) && snowballIncoming(p, ball.userData, ball.userData.target ? 16 : 9)) {
             p.noticed.set(ball, true);
@@ -1279,7 +1292,7 @@ function aiDrive(p, dt) {
         }
     }
 
-    // Use the held item after a reaction delay, when aiWantsItem agrees.
+    //Use the held item after a reaction delay, when agree with aiWantsItem agrees
     if (p.item) {
         p.itemAge += dt;
         p.itemDelay -= dt;
@@ -1287,31 +1300,37 @@ function aiDrive(p, dt) {
     }
 }
 
-// ---- Items ----
+
+
+
+
+//ITEMS
+
+
 const ITEM_TYPES = ['snowball', 'snowball', 'rainbow', 'fish', 'bomb', 'shield'];  // repeated entry doubles snowball odds
 const ITEM_LABELS = { snowball: '⚪ Snowball', rainbow: '🌈 Rainbow snowball', fish: '🐟 Fish', bomb: '🧊 Ice bomb', shield: '🫧 Bubble shield' };
 
-const FISH_TIME = 3;  // seconds
+const FISH_TIME = 3;  //seconds
 const FISH_BOOST = 14;  // added to cruising speed
-const SHIELD_TIME = 8;  // seconds; one hit also ends it
-const FREEZE_TIME = 3;  // seconds
-const SNOWBALL_SPEED = 55;  // units per second
-const RAINBOW_SPEED = 45;  // speed without a target
+const SHIELD_TIME = 8;  //seconds
+const FREEZE_TIME = 3;  //seconds
+const SNOWBALL_SPEED = 55;  //units per second
+const RAINBOW_SPEED = 45;  //speed w/ out a target
 const RAINBOW_CATCHUP = 40;  // minimum speed advantage over its target
-const RAINBOW_CATCH_RADIUS = 1.6;  // distance that counts as a hit
+const RAINBOW_CATCH_RADIUS = 1.6;  //distance that counts as a hit
 const RAINBOW_STEER = 25;  // sideways speed
-const SNOWBALL_HEIGHT = 1.0;  // height above the track
-const BOMB_FLIGHT = 0.8;  // seconds in the air
+const SNOWBALL_HEIGHT = 1.0;  //height above the track
+const BOMB_FLIGHT = 0.8;  //seconds in air
 const BOMB_SPEED = 32;  // forward speed in flight
-const BOMB_ARC = 5;  // arc height
-const BOMB_FUSE = 4;  // seconds from landing to detonation
-const BOMB_TRIGGER = 3.5;  // proximity that detonates early
-const BOMB_RADIUS = 12;  // freeze radius
-const BLAST_TIME = 0.4;  // seconds the blast effect lasts
+const BOMB_ARC = 5;  //arc height
+const BOMB_FUSE = 4;  // seconds from landing to explode
+const BOMB_TRIGGER = 3.5;  // close so detonates early
+const BOMB_RADIUS = 12;  //freeze radius
+const BLAST_TIME = 0.4;  //seconds the blast lasts
 
-const burstAt = new THREE.Vector3();  // reused to avoid allocations
+const burstAt = new THREE.Vector3(); 
 
-// Closest unfinished penguin ahead of p, or null.
+// Closest unfinished penguin ahead of p else null
 function nearestAhead(p) {
     let nearest = null, nearestGap = Infinity;
     for (const q of penguins) {
@@ -1324,33 +1343,35 @@ function nearestAhead(p) {
     return nearest;
 }
 
-// True if another penguin is within 50 units behind p in a similar lane.
+//True if another penguin is within 50 units behind + close lane
 function mineWouldHit(p) {
     return penguins.some(q => q !== p && q.dist < track_length && alongGap(p.dist, q.dist) > 0 && alongGap(p.dist, q.dist) < 50 && Math.abs(q.lane - p.lane) < 3);
 }
 
-// True if a snowball or landed bomb is about to hit p.
+//snowball or landed bomb is about to hit p then true
 function aiThreatened(p) {
     if (snowballs.some(ball => snowballIncoming(p, ball.userData, 40))) return true;
     return bombs.some(bomb => {
         const s = bomb.userData, ahead = alongGap(s.dist, p.dist);
-        return s.owner !== p && s.flight >= BOMB_FLIGHT && ahead > 0 && ahead < 14 && Math.abs(s.lane - p.lane) < AI_BOMB_CLEARANCE;
+
+        return s.owner !== p && s.flight >= BOMB_FLIGHT && ahead >0 && ahead < 14 && Math.abs(s.lane - p.lane) < AI_BOMB_CLEARANCE;
     });
 }
 
-// Decides whether now is a good time for the AI to use its item.
+//good time to use item/
 function aiWantsItem(p) {
-    if (p.itemAge > 10) return true;  // don't hold an item forever
+    if (p.itemAge > 10) return true;
     const ahead = nearestAhead(p);
     const gap = ahead ? alongGap(ahead.dist, p.dist) : Infinity;
-    if (p.item === 'snowball') return gap < 60 && Math.abs(ahead.lane - p.lane) < 1.5;
+    if (p.item === 'snowball') return gap < 60 && Math.abs(ahead.lane-p.lane) < 1.5;
     if (p.item === 'rainbow') return gap < 120;
-    if (p.item === 'bomb') return mineWouldHit(p);
+    if (p.item ==='bomb') return mineWouldHit(p);
     if (p.item === 'shield') return aiThreatened(p);
     return true;
+
 }
 
-// Takes the box, queues its respawn and gives p a random item.
+//takes the box -> queues its respawn -> gives p a random item
 function collectMysteryBox(p, box) {
     scene.remove(box);
     mysteryBoxes.splice(mysteryBoxes.indexOf(box), 1);
@@ -1362,7 +1383,7 @@ function collectMysteryBox(p, box) {
     p.itemAge = 0;
 }
 
-// Uses p's held item. Shared by the player (E key) and the AI.
+//Use p's held item Shared by the player (E) and the AI
 function useItem(p) {
     if (!p.item || p.frozen > 0 || p.dist >= track_length) return;
     const item = p.item;
@@ -1370,7 +1391,7 @@ function useItem(p) {
 
     if (item === 'fish') {
         p.boost = FISH_TIME;
-        p.vel += 8;  // immediate kick on top of the timed boost
+        p.vel += 8;  //fast kick
         spawnBurst(burstAt.set(p.x, p.y + 1, p.z), fishShardMaterial, 10);
     }
     if (item === 'shield') p.shield = SHIELD_TIME;
@@ -1379,13 +1400,12 @@ function useItem(p) {
     if (item === 'bomb') throwBomb(p);
 }
 
-// Removes a shield after it absorbs a hit.
+
 function popShield(p) {
     p.shield = 0;
+
     spawnBurst(burstAt.set(p.x, p.y + 1, p.z), iceShardMaterial, 14);
 }
-
-// Stops p and cancels any spin or roll.
 function freeze(p) {
     p.frozen = FREEZE_TIME;
     p.spinning = false; p.spin = 0;
@@ -1393,15 +1413,15 @@ function freeze(p) {
     p.vel = 0;
 }
 
-// Distance from a world point to the centre of penguin p.
+
 function distanceToPenguin(point, p) {
     return Math.hypot(p.x - point.x, p.y + 0.7 - point.y, p.z - point.z);
 }
 
-// ---- Snowballs ----
-// Normal ones travel straight along a lane. Rainbow ones home in on the penguin that was
-// nearest ahead when thrown. Hits are found by casting a ray along each frame's movement,
-// so a fast ball can't skip past a target.
+
+//SNOWBALLS
+
+
 const snowballs = [];
 const snowballGeometry = new THREE.SphereGeometry(0.45, 12, 8);
 const snowballMaterial = new THREE.MeshPhongMaterial({ color: 0xffffff, emissive: 0x7a9ab8 });
@@ -1410,7 +1430,7 @@ const rayStep = new THREE.Vector3();
 const nextSpot = new THREE.Vector3();
 
 function launchSnowball(p, rainbow) {
-    // Rainbow balls need their own material to change colour independently.
+    //rainbow balls need their own material
     const ball = new THREE.Mesh(snowballGeometry, rainbow ? new THREE.MeshPhongMaterial({ emissive: 0x333333 }) : snowballMaterial);
     const f = trackFrame(p.dist, p.lane);
     ball.position.set(f.x, f.y + SNOWBALL_HEIGHT, f.z);
@@ -1423,11 +1443,11 @@ function launchSnowball(p, rainbow) {
 function removeSnowball(k) {
     const ball = snowballs[k];
     scene.remove(ball);
-    if (ball.userData.rainbow) ball.material.dispose();  // free the per-ball material
+    if (ball.userData.rainbow) ball.material.dispose();  //free the per-ball material
     snowballs.splice(k, 1);
 }
 
-// Applies a hit: a shield absorbs it, otherwise lose points and spin out.
+//Applies a hit
 function snowballHit(p) {
     if (p.shield > 0) popShield(p);
     else {
@@ -1437,33 +1457,32 @@ function snowballHit(p) {
 }
 
 function updateSnowballs(dt) {
-    for (const p of penguins) p.mesh.updateMatrixWorld(true);  // rays need current world matrices
+    for (const p of penguins) p.mesh.updateMatrixWorld(true);  //rays need current world matrices
 
     for (let k = snowballs.length - 1; k >= 0; k--) {
         const ball = snowballs[k], s = ball.userData;
 
         if (s.target) {
-            // Home in without overshooting; reverses if it ends up past the target.
             const speed = Math.max(RAINBOW_SPEED, s.target.vel + RAINBOW_CATCHUP);
-            const closing = THREE.MathUtils.clamp(alongGap(s.target.dist, s.dist), -speed * dt, speed * dt);
+            const closing = THREE.MathUtils.clamp(alongGap(s.target.dist, s.dist),-speed*dt, speed * dt);
             s.dist += closing;
             const slide = THREE.MathUtils.clamp(s.target.lane - s.lane, -RAINBOW_STEER * dt, RAINBOW_STEER * dt);
             s.lane = THREE.MathUtils.clamp(s.lane + slide, -5, 5);
         } else {
             s.dist += (s.rainbow ? RAINBOW_SPEED : SNOWBALL_SPEED) * dt;
         }
-        if (s.dist >= track_length) s.dist -= track_length;  // wrap around the loop
-        else if (s.dist < 0) s.dist += track_length;
+        if (s.dist >= track_length) s.dist -= track_length;  //wrap around the loop
+        else if (s.dist < 0) s.dist +=track_length;
         const f = trackFrame(s.dist, s.lane);
         nextSpot.set(f.x, f.y + SNOWBALL_HEIGHT, f.z);
 
-        // Cast from the current position to the next one.
+        // Cast from the cur position to the next one
         rayStep.subVectors(nextSpot, ball.position);
         const reach = rayStep.length();
         if (reach === 0) continue;
         snowRaycaster.set(ball.position, rayStep.divideScalar(reach));
         snowRaycaster.far = reach;
-        const penguinHit = snowRaycaster.intersectObjects(s.owner.targets, true)[0];  // excludes the thrower
+        const penguinHit = snowRaycaster.intersectObjects(s.owner.targets, true)[0]; 
         const iceHit = snowRaycaster.intersectObjects(obstacles)[0];
         const penguinReach = penguinHit ? penguinHit.distance : Infinity;
         const iceReach = iceHit ? iceHit.distance : Infinity;
@@ -1471,7 +1490,7 @@ function updateSnowballs(dt) {
         if (penguinReach < Infinity || iceReach < Infinity) {
             
             
-            if (penguinReach <= iceReach) {  // whichever is nearer gets hit
+            if (penguinReach <= iceReach) {  //nearer gets hit
                 let part = penguinHit.object;
                 while (!part.userData.owner) part = part.parent;  // walk up to the penguin group
                 if (part.userData.owner.shield === 0) { updatePoints(s.owner, SNOW_POINTS, false); }
@@ -1479,13 +1498,14 @@ function updateSnowballs(dt) {
                 spawnBurst(penguinHit.point, snowShardMaterial, 10);
                 
             } else {
-                spawnBurst(iceHit.point, snowShardMaterial, 6);  // ice stops the ball but survives
+                spawnBurst(iceHit.point, snowShardMaterial, 6);  //ice stops the ball + survives
             }
             removeSnowball(k);
             continue;
         }
 
-        // Fallback for homing balls that start inside the target, where the ray can miss.
+
+
         if (s.target && distanceToPenguin(nextSpot, s.target) < RAINBOW_CATCH_RADIUS) {
             if (s.target.shield === 0) { updatePoints(s.owner, SNOW_POINTS, false); }
             snowballHit(s.target);
@@ -1501,9 +1521,12 @@ function updateSnowballs(dt) {
     }
 }
 
-// ---- Ice bombs ----
-// Lobbed forward, then detonate on a timer or when another penguin gets close.
-// The blast affects everyone in range except the thrower; shields absorb it.
+
+
+// ICE BALLS
+
+
+
 const bombs = [];
 const blasts = [];
 const bombGeometry = new THREE.IcosahedronGeometry(0.7, 1);
@@ -1519,7 +1542,7 @@ function throwBomb(p) {
     bombs.push(bomb);
 }
 
-// Detonates bombs[k].
+//explode bombs[k]
 function explodeBomb(k) {
     const bomb = bombs[k];
     for (const q of penguins) {
@@ -1529,19 +1552,20 @@ function explodeBomb(k) {
     }
     spawnBurst(bomb.position, iceShardMaterial, 30);
 
-    // Visual only: an expanding sphere. Each needs its own material to fade.
+    //visual only
     const blast = new THREE.Mesh(blastGeometry, new THREE.MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.5, depthWrite: false }));
     blast.position.copy(bomb.position);
     blast.userData = { life: BLAST_TIME };
     scene.add(blast);
     blasts.push(blast);
 
+
     scene.remove(bomb);
     bombs.splice(k, 1);
 }
 
 function updateBombs(dt) {
-    for (let k = bombs.length - 1; k >= 0; k--) {
+    for (let k = bombs.length - 1; k>=0; k--) {
         const bomb = bombs[k], s = bomb.userData;
         const flying = s.flight < BOMB_FLIGHT;
         if (flying) {
@@ -1554,7 +1578,6 @@ function updateBombs(dt) {
         bomb.position.set(f.x, f.y + 0.7 + 4 * BOMB_ARC * t * (1 - t), f.z);  // parabolic arc
         bomb.rotation.y += 3 * dt;
         if (flying) continue;
-
         s.fuse -= dt;
         bomb.scale.setScalar(1 + 0.15 * Math.sin(clock.elapsedTime * 14));  // pulse while armed
         let trip = s.fuse <= 0;
@@ -1565,7 +1588,7 @@ function updateBombs(dt) {
     }
 }
 
-// Grows and fades blast spheres, then removes them.
+//grows and fades blast spheres
 function updateBlasts(dt) {
     for (let k = blasts.length - 1; k >= 0; k--) {
         const blast = blasts[k];
@@ -1581,52 +1604,55 @@ function updateBlasts(dt) {
     }
 }
 
-// Positions a shield or ice mesh over p.
+//shield or ice mesh over p
 function placeAround(effect, p) {
     effect.position.set(p.x, p.y + 0.8, p.z);
     effect.rotation.set(Math.atan(p.slope), headingOf(p.dir), 0);
 }
 
-// Shows or hides p's shield and ice visuals.
+//shows or hides p's shield and ice
 function updatePenguinEffects(p) {
-    const blink = Math.floor(clock.elapsedTime * 8) % 2 === 0;  // shield blinks in its last 1.5 seconds
+    const blink = Math.floor(clock.elapsedTime * 8) % 2 === 0;  //shield blinks in its last seconds
     p.shieldMesh.visible = p.shield > 1.5 || (p.shield > 0 && blink);
     p.iceMesh.visible = p.frozen > 0;
     if (p.shieldMesh.visible) placeAround(p.shieldMesh, p);
     if (p.iceMesh.visible) placeAround(p.iceMesh, p);
 }
 
-// ---- Main loop ----
+
+
+
+//MAIN LOOP
+
 const TOTAL_LAPS = 2;
-let giftDelay = 5;  // seconds into the final lap before the gift pile appears
+let giftDelay = 5;  //delay so presents dont black view
 const chasePos = new THREE.Vector3();
 const chaseLook = new THREE.Vector3();
 
 function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);  // capped so a stall doesn't cause a huge step
+    const dt = Math.min(clock.getDelta(), 0.05);
     if (introTime < INTRO_TIME) introTime += dt;
     const racing = introTime >= INTRO_TIME;
 
-    // Player steering.
+    //steering
     const canSteer = racing && player.frozen <= 0;
-    if (canSteer && keys.left) player.lane -= 12 * dt;
-    if (canSteer && keys.right) player.lane += 12 * dt;
+    if (canSteer && keys.left) player.lane-=12*dt;
+    if (canSteer && keys.right) player.lane+=12*dt;
 
-    // Update each penguin: timers, AI, speed, movement.
+
+    //update each penguin
     for (let i = 0; i < penguins.length; i++) {
         const p = penguins[i];
-
-        // Spin and roll each take 0.5 seconds.
         if (p.spinning) {
-            p.spin += (Math.PI * 2 / 0.5) * dt;
+            p.spin += (Math.PI * 2 / 0.5)*dt;
             if (p.spin >= Math.PI * 2) {
                 p.spin = 0;
                 p.spinning = false;
             }
         }
         if (p.rolling) {
-            p.roll += (Math.PI * 2 / 0.5) * dt;
+            p.roll += (Math.PI * 2 / 0.5)*dt;
             if (p.roll >= Math.PI * 2) {
                 p.roll = 0;
                 p.rolling = false;
@@ -1635,7 +1661,7 @@ function animate() {
         }
         p.rollCooldown = Math.max(0, p.rollCooldown - dt);
 
-        // Item timers. `frozen` is read before its timer is reduced.
+        //item timers
         p.boost = Math.max(0, p.boost - dt);
         p.shield = Math.max(0, p.shield - dt);
         const frozen = p.frozen > 0;
@@ -1644,23 +1670,24 @@ function animate() {
         if (racing && p.ai && !frozen) aiDrive(p, dt);
         p.lane = THREE.MathUtils.clamp(p.lane, -5, 5);
 
-        // Cruising speed = base speed with present bonus, plus player or AI boost, capped for leading AI.
+        //cruising speed
         let cruise = p.speed * (1 + PRESENT_BOOST * p.presents) + (i === 0 ? (keys.up ? PLAYER_BOOST : 0) : p.ai ? aiBoost(p, racing ? dt : 0) : 0);
         if (p.ai) cruise = Math.min(cruise, aiSpeedCeiling(p));
         const target = cruise + (p.boost > 0 ? FISH_BOOST : 0);
-        const gravity = p.slope < 0 ? 75 : 30;  // slope affects downhill more than uphill
+        const gravity = p.slope < 0 ? 75 : 30;  //slope affects
         if (racing && !frozen) {
-            p.vel += (-p.slope * gravity + (target - p.vel) * 0.8) * dt;  // slope force plus easing toward the target speed
+            p.vel += (-p.slope * gravity + (target - p.vel) * 0.8) * dt;  //slope force + getting to the target speed
             p.vel = Math.max(p.vel, 4.5);  // minimum speed
         }
 
-        // Flipper animation, faster at higher speed.
+        //flipper animation
         if (!frozen) p.flap += (6 + (racing ? p.vel : 0) * 1.2) * dt;
         for (const wing of p.mesh.userData.wings) {
             wing.rotation.z = wing.userData.side * (0.25 + 0.3 * Math.sin(p.flap));
         }
 
-        // Advance and handle lap completion. On the last lap dist stays at track_length.
+
+        //Advance and handle lap completion
         if (racing && !frozen) {
             p.dist = Math.min(track_length, p.dist + p.vel * dt);
             if (p.dist === track_length && p.laps < TOTAL_LAPS) {
@@ -1670,13 +1697,16 @@ function animate() {
         }
         stopAtPenguins(p, p.lastDist, p.lastLane);
         p.lastDist = p.dist;
+
         p.lastLane = p.lane;
         placeOnTrack(p);
 
         updatePenguinMatrix(p);
     }
 
-    // Pickups and ice. Penguin blocking was handled above.
+
+
+    //Pickups and ice
     for (const p of penguins) {
         const block = findCollision(p, obstacles);
         if (block) hitIce(p, block);
@@ -1690,19 +1720,19 @@ function animate() {
         }
     }
 
-    // Projectiles and effects.
+    // Projectiles + effects
     updateSnowballs(dt);
     updateBombs(dt);
     updateBlasts(dt);
     for (const p of penguins) updatePenguinEffects(p);
 
-    // Animate pickups, respawn mystery boxes and update shards.
+    //animate pickups
     for (const gift of presents) {
         gift.rotation.y += 2 * dt;
         gift.position.y = gift.userData.baseY + Math.sin(clock.elapsedTime * 3 + gift.userData.dist) * 0.25;
     }
     for (const box of mysteryBoxes) {
-        box.rotation.y += 1.5 * dt;
+        box.rotation.y += 1.5*dt;
         box.position.y = box.userData.baseY + Math.sin(clock.elapsedTime * 3 + box.userData.dist) * 0.25;
     }
     for (let k = respawning.length - 1; k >= 0; k--) {
@@ -1714,7 +1744,7 @@ function animate() {
             respawning.splice(k, 1);
         }
     }
-    for (let k = shards.length - 1; k >= 0; k--) {
+    for (let k = shards.length-1; k >= 0; k--) {
         const shard = shards[k];
         shard.userData.vel.y -= 25 * dt;
         shard.position.addScaledVector(shard.userData.vel, dt);
@@ -1726,7 +1756,7 @@ function animate() {
         }
     }
 
-    // HUD updates.
+    // HUD updates
     if (player.presents !== presShown) {
         presShown = player.presents;
         pres.textContent = '🎁 ' + player.presents + ' / ' + MAX_PRESENTS;
@@ -1745,10 +1775,10 @@ function animate() {
     
 
 
-    // Show the banner once someone finishes.
+    // Show the banner once someone finishes
     const place = currentPlace();
     const winnerIndex = penguins.findIndex(p => p.finishOrder === 0);
-    if (winnerIndex !== -1 && !victoryScreen.visible) {
+    if (winnerIndex!==-1 && !victoryScreen.visible) {
         victoryCtx.fillStyle = 'rgba(0, 30, 70, 0.9)';
         victoryCtx.fillRect(0, 0, 1024, 256);
         victoryCtx.fillStyle = 'white';
@@ -1772,12 +1802,10 @@ function animate() {
         lapsShown = player.laps;
         laps.textContent = '⭐ ' + player.laps + ' / ' + TOTAL_LAPS + ' Laps';
     }
-    // Gift pile appears a few seconds into the player's final lap.
+    //Gift pile appears after delay
     if (player.laps === TOTAL_LAPS) giftDelay = Math.max(0, giftDelay - dt);
     giftPile.visible = player.laps === TOTAL_LAPS && giftDelay <= 0;
     christmasLight.visible = giftPile.visible;
-
-    // First penguin to reach the pile sends the gifts flying.
     if (giftPile.visible && !giftPileHit) {
         for (const p of penguins) {
             if (p.laps === TOTAL_LAPS &&
@@ -1785,9 +1813,9 @@ function animate() {
                 findCollision(p, [giftPile])) {
                 giftPileHit = true;
                 for (const gift of giftPile.children) {
-                    gift.userData.vx = (Math.random() - 0.5) * 12;
-                    gift.userData.vy = 3 + Math.random() * 5;
-                    gift.userData.vz = (Math.random() - 0.5) * 12;
+                    gift.userData.vx = (Math.random() - 0.5)*12;
+                    gift.userData.vy = 3+ Math.random() * 5;
+                    gift.userData.vz = (Math.random() - 0.5)*12;
                     gift.userData.spin = (Math.random() - 0.5) * 6;
                 }
                 break;
@@ -1795,7 +1823,7 @@ function animate() {
         }
     }
 
-    // Simple gravity for scattered gifts until they land.
+    //physics of collision
     if (giftPileHit) {
         for (const gift of giftPile.children) {
             const data = gift.userData;
@@ -1814,14 +1842,14 @@ function animate() {
 
   
 
-    // Camera: follow behind the player, or run the intro fly-over.
+    // CAMERA follows behind the player or run the intro spin around thing
     chasePos.set(player.x - player.dir.x * 15, player.y + 8, player.z - player.dir.z * 15);
     chaseLook.set(player.x + player.dir.x * 9, player.y + 1 + player.slope * 9, player.z + player.dir.z * 9);
     if (racing) {
         camera.position.lerp(chasePos, 0.1);
         camera.lookAt(chaseLook);
     } else {
-        // Orbit while descending, then blend into the chase view over the last 30%.
+        //Orbit then blend
         const t = introTime / INTRO_TIME;
         const ease = t * t * (3 - 2 * t);  // smoothstep easing
         const settle = THREE.MathUtils.smoothstep(t, 0.7, 1);
