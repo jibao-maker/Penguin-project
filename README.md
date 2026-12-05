@@ -127,11 +127,4 @@ Penguin-project/
 
 Run the commands from the `PenguinProject - github` folder.
 
-## Known limitations
 
-- There is no win detection. The penguins stop at the finish line, but nothing announces a winner.
-- There is no game over or restart. Hitting a block only stops the penguin until it steers around it.
-- Blocks are placed at random, and the z range goes up to 15.25, while penguins start at `z = 8`. A block can occasionally spawn on or near the start line.
-- The computer-controlled penguins do not steer, so they get stuck behind any block in their lane until the player breaks it.
-- Bounding boxes are axis-aligned and include the wings, so a hit can register slightly before the visible surfaces touch. The box also changes size slightly during a spin.
-- A removed block is taken out of the scene, but its geometry and material are not disposed of. That is fine for a few blocks.
