@@ -1,6 +1,6 @@
 # Penguin Racing Game
 
-A small 3D penguin race built with [Three.js](https://threejs.org/) and bundled with [Vite](https://vitejs.dev/). You steer a penguin down an icy track against two computer-controlled penguins, dodge (or break) ice blocks, and head for the finish line.
+A small 3D penguin race built with [Three.js](https://threejs.org/) and bundled with [Vite](https://vitejs.dev/). You steer a penguin down an icy track against 4 computer-controlled penguins, dodge (or break) ice blocks, and head for the finish line.
 
 ## Running the project
 
