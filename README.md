@@ -20,7 +20,8 @@ Open the address Vite prints (usually `http://localhost:5173`). Opening `index.h
 | `A` / Left arrow | Steer left |
 | `D` / Right arrow | Steer right |
 | `W` / Up arrow | Speed boost (+3 forward speed while held) |
-| `Space` | Spin 360° and smash the ice block you are touching |
+| `Space` | Roll 360° and smash the ice block you are touching |
+| `Enter` | Skip intro cutscene / play music
 
 ## How it was implemented
 
